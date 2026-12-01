@@ -209,6 +209,7 @@
     <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
     <button class="tab-btn" data-tab="users">👥 Users & Subscriptions</button>
     <button class="tab-btn" data-tab="content">📚 Boxes & PDFs</button>
+    <button class="tab-btn" data-tab="notices">🔔 Notices / Alerts</button>
     <button class="tab-btn" data-tab="settings">⚙️ Settings & Backup</button>
   </nav>
 
@@ -462,7 +463,31 @@
       </div>
     </section>
 
-    <!-- TAB 4: SETTINGS & BACKUP -->
+    <!-- TAB 4: NOTICES / ALERTS -->
+    <section id="tab-notices" class="tab-pane hidden">
+      <div class="card">
+        <div class="card-title"><span>🔔 Send Notification / Alert to All Students</span></div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Yahan se aap jo bhi ittila' ya naye notes ki update bhejenge, woh tamam students ki app mein neeche ghanti (Bell) ke icon par ginti ke sath show ho jayegi.</p>
+        <form id="addNoticeForm">
+          <div class="form-group">
+            <label>Title (Unwan) *</label>
+            <input type="text" id="noticeTitle" placeholder="e.g. Naye Notes Upload Ho Gaye / Exam Schedule" required />
+          </div>
+          <div class="form-group">
+            <label>Notification Message *</label>
+            <textarea id="noticeBody" rows="3" placeholder="Mukammal message ya tareekh likhein..." required></textarea>
+          </div>
+          <button type="submit" id="sendNoticeBtn" class="btn btn-primary btn-full">📢 Send Notification to Students</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📋 Sent Notifications List</span></div>
+        <div id="noticesList"><p style="color:var(--muted);font-size:13px;">Loading...</p></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS & BACKUP -->
     <section id="tab-settings" class="tab-pane hidden">
       <div class="card">
         <div class="card-title"><span>🔐 Google Drive Direct Uploader Setup (Saved Safely in Your Browser)</span></div>
@@ -601,7 +626,8 @@
       appUrl: window.location.href.replace(/admin\.html.*$/i, ""),
       packagesText: "1 Month Plan: Rs. 300\n2 Months Plan: Rs. 550\n3 Months Plan: Rs. 800\nLifetime Plan: Rs. 2500",
       maintenance: false,
-      dataVersion: 1
+      dataVersion: 1,
+      notices: []
     },
     userFilter: "all"
   };
@@ -723,6 +749,7 @@
       }
 
       renderSettingsForm();
+      renderNoticesUI();
       renderBoxesUI();
       renderUsersUI();
       renderDashboard();
@@ -1295,6 +1322,79 @@
     });
   }
   $("filterPdfBox").addEventListener("change", renderPdfsList);
+
+  function renderNoticesUI() {
+    const list = Array.isArray(state.settings.notices)
+      ? [...state.settings.notices].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+      : [];
+    const el = $("noticesList");
+    if (!list.length) {
+      el.innerHTML = `<p style="color:var(--muted);font-size:13px;">Abhi koi notification send nahi ki gayi.</p>`;
+      return;
+    }
+    el.innerHTML = list.map((n) => `
+      <div class="item-row" style="align-items:flex-start;">
+        <div style="flex:1;min-width:200px;">
+          <b>🔔 ${esc(n.title)}</b> <small style="color:var(--muted);">(${esc(n.dateText || "")})</small>
+          <div style="font-size:13px;color:#374151;margin-top:4px;white-space:pre-wrap;">${esc(n.message)}</div>
+        </div>
+        <button class="btn btn-danger btn-sm del-notice" data-id="${esc(n.id)}">Delete</button>
+      </div>`).join("");
+
+    el.querySelectorAll(".del-notice").forEach((btn) => {
+      btn.onclick = async () => {
+        if (!confirm("Yeh notification delete kar dein?")) return;
+        const updated = (state.settings.notices || []).filter((x) => x.id !== btn.dataset.id);
+        await setDoc(doc(db, "settings", "public"), {
+          notices: updated,
+          dataVersion: increment(1)
+        }, { merge: true });
+        state.settings.notices = updated;
+        renderNoticesUI();
+        showToast("Notification Deleted!");
+      };
+    });
+  }
+
+  $("addNoticeForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = $("noticeTitle").value.trim();
+    const message = $("noticeBody").value.trim();
+    if (!title || !message) return;
+
+    const btn = $("sendNoticeBtn");
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+
+    try {
+      const now = new Date();
+      const dateText = now.toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" });
+      const newNotice = {
+        id: "N-" + Date.now(),
+        title,
+        message,
+        dateText,
+        createdAtMs: Date.now()
+      };
+      const existing = Array.isArray(state.settings.notices) ? state.settings.notices : [];
+      const updated = [newNotice, ...existing].slice(0, 100);
+
+      await setDoc(doc(db, "settings", "public"), {
+        notices: updated,
+        dataVersion: increment(1)
+      }, { merge: true });
+
+      state.settings.notices = updated;
+      $("addNoticeForm").reset();
+      renderNoticesUI();
+      showToast("✅ Notification Sent to All Students!");
+    } catch (err) {
+      showToast("Error: " + err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "📢 Send Notification to Students";
+    }
+  });
 
   function renderSettingsForm() {
     $("setWhatsapp").value = state.settings.whatsapp || DEFAULT_WHATSAPP;

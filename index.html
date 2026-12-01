@@ -250,10 +250,34 @@
     .bnav-btn {
       flex: 1; height: 100%; background: none; border: none; color: var(--muted);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 3px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+      gap: 3px; font-size: 10.5px; font-weight: 700; cursor: pointer; min-width: 0;
     }
-    .bnav-btn .ico { font-size: 20px; line-height: 1; }
+    .bnav-btn .ico { font-size: 19px; line-height: 1; }
     .bnav-btn.active { color: var(--primary); }
+    .bell-wrap {
+      position: relative; display: inline-flex; align-items: center; justify-content: center; height: 21px;
+    }
+    .bell-badge {
+      position: absolute; top: -4px; right: -8px;
+      min-width: 15px; height: 15px; padding: 0 3.5px;
+      border-radius: 99px; background: #dc2626; color: #fff;
+      font-size: 9px; font-weight: 800; line-height: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.28); border: 1.5px solid var(--card);
+    }
+    .notice-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 15px; margin-bottom: 10px; box-shadow: var(--shadow);
+    }
+    .notice-card.unread {
+      border-left: 4px solid #047857; background: var(--primary-soft);
+    }
+    .notice-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px;
+    }
+    .notice-title { font-size: 14.5px; font-weight: 800; color: var(--text); }
+    .notice-date { font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .notice-body { font-size: 13.5px; color: var(--text); line-height: 1.55; white-space: pre-wrap; }
 
     /* Modal Popup */
     .modal-bg {
@@ -325,8 +349,8 @@
       opacity: 0.15; user-select: none;
     }
     .wm-text {
-      font-size: 22px; font-weight: 900; color: #047857; transform: rotate(-24deg);
-      white-space: nowrap; text-shadow: 0 0 3px #fff; letter-spacing: 2px;
+      font-size: 17px; font-weight: 800; color: #047857; transform: rotate(-24deg);
+      white-space: nowrap; text-shadow: 0 0 3px #fff; letter-spacing: 1px;
     }
 
     /* Toast */
@@ -418,10 +442,7 @@
       <!-- Level 1: Main Boxes -->
       <div id="homeLevel1">
         <div class="greet-row">
-          <div>
-            <div class="greet-title" id="welcomeUser">Assalam-o-Alaikum!</div>
-            <div class="greet-sub">Apni class ya book box select karein</div>
-          </div>
+          <div class="greet-title" id="welcomeUser">Assalam-o-Alaikum!</div>
           <div id="planStatusChip" class="plan-chip">Active</div>
         </div>
         <div id="boxesGrid" class="boxes-grid"></div>
@@ -492,6 +513,17 @@
       </div>
     </section>
 
+    <!-- VIEW 5: NOTIFICATIONS / ALERTS -->
+    <section id="view-alerts" class="app-view hidden">
+      <div class="greet-row" style="margin-bottom:12px;">
+        <div>
+          <div class="greet-title">🔔 Notifications & Updates</div>
+          <div class="greet-sub">Admin ki taraf se tamam ittila'at aur naye updates</div>
+        </div>
+      </div>
+      <div id="alertsList"></div>
+    </section>
+
   </main>
 
   <!-- BOTTOM NAVIGATION -->
@@ -499,6 +531,17 @@
     <button class="bnav-btn active" data-view="home"><span class="ico">🏠</span><span>Home</span></button>
     <button class="bnav-btn" data-view="search"><span class="ico">🔍</span><span>Search</span></button>
     <button class="bnav-btn" data-view="saved"><span class="ico">⭐</span><span>Saved</span></button>
+    <button class="bnav-btn" data-view="alerts">
+      <span class="bell-wrap">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          <circle cx="18.5" cy="5.5" r="2.3" fill="#f59e0b" stroke="none"/>
+        </svg>
+        <span id="bellBadge" class="bell-badge hidden">0</span>
+      </span>
+      <span>Alerts</span>
+    </button>
     <button class="bnav-btn" data-view="settings"><span class="ico">⚙️</span><span>Settings</span></button>
   </nav>
 </div>
@@ -522,7 +565,6 @@
     <button id="closeReaderBtn" class="hdr-icon-btn">← Back</button>
     <div id="readerTitle" class="reader-title">Document</div>
     <button id="readerStarBtn" class="hdr-icon-btn" title="Bookmark">☆</button>
-    <a id="readerReportBtn" target="_blank" class="hdr-icon-btn" title="Report PDF Issue">⚠️</a>
   </div>
   <div class="reader-stage">
     <div id="readerLoader" class="reader-loader hidden">
@@ -583,7 +625,9 @@
     activePdf: null,
     bookmarks: JSON.parse(localStorage.getItem("tb_bookmarks") || "[]"),
     lastReadId: localStorage.getItem("tb_last_read") || "",
-    pdfProgress: JSON.parse(localStorage.getItem("tb_pdf_progress") || "{}")
+    pdfProgress: JSON.parse(localStorage.getItem("tb_pdf_progress") || "{}"),
+    notices: [],
+    readNotices: JSON.parse(localStorage.getItem("tb_read_notices") || "[]")
   };
 
   const $ = (id) => document.getElementById(id);
@@ -679,7 +723,19 @@
     inp.type = inp.type === "password" ? "text" : "password";
   };
 
-  // Load Public Settings (WhatsApp, Packages, Maintenance, DataVersion)
+  function updateBellBadge() {
+    const badge = $("bellBadge");
+    if (!badge) return;
+    const unread = state.notices.filter((n) => !state.readNotices.includes(n.id)).length;
+    if (unread <= 0) {
+      badge.classList.add("hidden");
+    } else {
+      badge.textContent = String(Math.min(unread, 99));
+      badge.classList.remove("hidden");
+    }
+  }
+
+  // Load Public Settings (WhatsApp, Packages, Maintenance, Notices, DataVersion)
   async function loadPublicSettings() {
     try {
       const snap = await getDoc(doc(db, "settings", "public"));
@@ -687,6 +743,9 @@
         state.settings = { ...state.settings, ...snap.data() };
       }
     } catch (e) {}
+    const rawNotices = Array.isArray(state.settings.notices) ? state.settings.notices : [];
+    state.notices = [...rawNotices].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+    updateBellBadge();
     $("loginPackagesBox").textContent = state.settings.packagesText || "1 Month • 2 Months • 3 Months • Lifetime Plans Available";
     $("loginWaBtn").href = waLink("Assalam-o-Alaikum! Mujhe TaleemBox app ki subscription chahiye. Details aur packages bata dein.");
   }
@@ -878,7 +937,38 @@
     if (viewName === "home") showHomeLevel(1);
     if (viewName === "search") renderSearch();
     if (viewName === "saved") renderSaved();
+    if (viewName === "alerts") renderAlerts(true);
     if (viewName === "settings") renderProfile();
+  }
+
+  function renderAlerts(markAsRead = false) {
+    const el = $("alertsList");
+    if (!el) return;
+    if (!state.notices.length) {
+      el.innerHTML = `<p style="text-align:center;color:var(--muted);padding:34px;font-size:13.5px;">Abhi koi naya notification ya alert nahi hai.</p>`;
+      return;
+    }
+
+    const unreadSet = new Set(state.notices.filter((n) => !state.readNotices.includes(n.id)).map((n) => n.id));
+
+    el.innerHTML = state.notices.map((n) => {
+      const isUnread = unreadSet.has(n.id);
+      return `
+        <div class="notice-card ${isUnread ? "unread" : ""}">
+          <div class="notice-top">
+            <div class="notice-title">${isUnread ? `<span class="tag-new" style="margin-right:6px;">NEW</span>` : ""}${esc(n.title || "Update")}</div>
+            <div class="notice-date">${esc(n.dateText || "")}</div>
+          </div>
+          <div class="notice-body">${esc(n.message || "")}</div>
+        </div>`;
+    }).join("");
+
+    if (markAsRead && unreadSet.size > 0) {
+      const merged = [...new Set([...state.readNotices, ...state.notices.map((n) => n.id)])];
+      state.readNotices = merged;
+      localStorage.setItem("tb_read_notices", JSON.stringify(merged));
+      updateBellBadge();
+    }
   }
   document.querySelectorAll(".bnav-btn").forEach((b) => {
     b.onclick = () => switchView(b.dataset.view);
@@ -1566,10 +1656,12 @@
 
     $("readerTitle").textContent = pdf.title;
     $("readerStarBtn").textContent = state.bookmarks.includes(pdf.id) ? "⭐" : "☆";
-    $("readerReportBtn").href = waLink(`Assalam-o-Alaikum! TaleemBox par yeh PDF open nahi ho rahi: "${pdf.title}". Mera Number: ${state.profile?.phone || ""}`);
 
-    // Branded Watermark: "Taleem Box"
-    $("watermarkLayer").innerHTML = Array(5).fill(`<div class="wm-text">Taleem Box</div>`).join("");
+    // Student Identity Watermark: Student Name + Mobile Number
+    const stuName = (state.profile?.name || "").trim();
+    const stuPhone = (state.profile?.phone || "").trim();
+    const wmLabel = [stuName, stuPhone].filter(Boolean).join(" • ") || "Taleem Box";
+    $("watermarkLayer").innerHTML = Array(5).fill(`<div class="wm-text">${esc(wmLabel)}</div>`).join("");
 
     $("pdfReader").classList.remove("hidden");
 
