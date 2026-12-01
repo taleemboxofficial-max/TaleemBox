@@ -716,6 +716,12 @@
       if (setSnap.exists()) {
         state.settings = { ...state.settings, ...setSnap.data() };
       }
+      // Auto-sync pdfReaderUrl once if admin already saved script URL in this browser
+      const localUrl = localStorage.getItem("tb_script_url") || "";
+      if (localUrl && state.settings.pdfReaderUrl !== localUrl) {
+        setDoc(doc(db, "settings", "public"), { pdfReaderUrl: localUrl }, { merge: true }).catch(() => {});
+        state.settings.pdfReaderUrl = localUrl;
+      }
 
       renderSettingsForm();
       renderBoxesUI();
@@ -1284,14 +1290,21 @@
     $("setMaintenance").checked = !!state.settings.maintenance;
   }
 
-  $("saveDriveConfigBtn").addEventListener("click", () => {
+  $("saveDriveConfigBtn").addEventListener("click", async () => {
     const url = $("setScriptUrl").value.trim();
     const sec = $("setScriptSecret").value.trim();
     if (!url || !sec) return showToast("URL aur Secret Key dono likhein!", "error");
     localStorage.setItem("tb_script_url", url);
     localStorage.setItem("tb_script_secret", sec);
     loadLocalDriveSettings();
-    showToast("Drive Uploader Config Saved!");
+    try {
+      // Save ONLY the public reader URL (never the secret key) so Student App Auto-Resume PDF Reader works
+      await setDoc(doc(db, "settings", "public"), { pdfReaderUrl: url }, { merge: true });
+      state.settings.pdfReaderUrl = url;
+      showToast("Drive Config & Auto-Resume Reader Saved!");
+    } catch (err) {
+      showToast("Saved locally, sync error: " + err.message, "error");
+    }
   });
 
   $("savePublicSettingsBtn").addEventListener("click", async () => {
