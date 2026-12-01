@@ -322,11 +322,11 @@
     .watermark-layer {
       position: absolute; inset: 0; z-index: 10; pointer-events: none; overflow: hidden;
       display: flex; flex-direction: column; justify-content: space-around; align-items: center;
-      opacity: 0.13; user-select: none;
+      opacity: 0.15; user-select: none;
     }
     .wm-text {
-      font-size: 15px; font-weight: 800; color: #000; transform: rotate(-24deg);
-      white-space: nowrap; text-shadow: 0 0 2px #fff; letter-spacing: 1px;
+      font-size: 22px; font-weight: 900; color: #047857; transform: rotate(-24deg);
+      white-space: nowrap; text-shadow: 0 0 3px #fff; letter-spacing: 2px;
     }
 
     /* Toast */
@@ -376,8 +376,8 @@
   <div class="login-card">
     <form id="loginForm">
       <div class="form-group">
-        <label>Gmail Address</label>
-        <input type="email" id="loginEmail" placeholder="student@gmail.com" required autocomplete="email" />
+        <label>Mobile Number</label>
+        <input type="text" inputmode="tel" id="loginPhone" placeholder="03001234567" required autocomplete="tel" />
       </div>
       <div class="form-group">
         <label>Login Code / Password</label>
@@ -470,7 +470,7 @@
       <div class="info-card">
         <h3 style="font-size:16px;font-weight:800;margin-bottom:8px;color:var(--primary);">👤 My Subscription</h3>
         <div class="info-row"><span>Name</span><b id="profName">—</b></div>
-        <div class="info-row"><span>Gmail</span><b id="profEmail">—</b></div>
+        <div class="info-row"><span>Mobile Number</span><b id="profPhone">—</b></div>
         <div class="info-row"><span>Plan</span><b id="profPlan">—</b></div>
         <div class="info-row"><span>Expiry</span><b id="profExpiry">—</b></div>
         <div class="info-row"><span>Devices Used</span><b id="profDevices">—</b></div>
@@ -775,20 +775,22 @@
     } else {
       try {
         const uSnap = await getDoc(doc(db, "users", user.uid));
+        const fallbackId = user.email.replace("@taleembox.app", "");
         if (!uSnap.exists()) {
-          return showStatusScreen("❌", "Account Not Active", "Aapka subscription record nahi mila ya remove kar diya gaya hai. Admin se rabta karein.", `Assalam-o-Alaikum! Mera TaleemBox account (${user.email}) active nahi aa raha.`);
+          return showStatusScreen("❌", "Account Not Active", "Aapka subscription record nahi mila ya remove kar diya gaya hai. Admin se rabta karein.", `Assalam-o-Alaikum! Mera TaleemBox account (${fallbackId}) active nahi aa raha.`);
         }
         const u = uSnap.data();
+        const userIdLabel = u.phone || fallbackId;
 
         // 1. Blocked check
         if (u.blocked) {
-          return showStatusScreen("🚫", "Account Blocked", "Aapka account Admin ki taraf se temporarily block kar diya gaya hai. Tafseel ke liye rabta karein.", `Assalam-o-Alaikum! Mera TaleemBox account (${u.email}) block aa raha hai, please check karein.`);
+          return showStatusScreen("🚫", "Account Blocked", "Aapka account Admin ki taraf se temporarily block kar diya gaya hai. Tafseel ke liye rabta karein.", `Assalam-o-Alaikum! Mera TaleemBox account (${userIdLabel}) block aa raha hai, please check karein.`);
         }
 
         // 2. Expiry check
         const daysLeft = getDaysLeft(u);
         if (!u.isLifetime && daysLeft < 0) {
-          return showStatusScreen("⏰", "Subscription Expired", `Aapka ${u.planLabel || ""} plan (${u.expiryDate}) khatam ho chuka hai. Dobara shuru karwane ke liye WhatsApp par renew karwayein.`, `Assalam-o-Alaikum! Mera TaleemBox plan expire ho gaya hai (${u.email}). Please renew kar dein.`);
+          return showStatusScreen("⏰", "Subscription Expired", `Aapka ${u.planLabel || ""} plan (${u.expiryDate}) khatam ho chuka hai. Dobara shuru karwane ke liye WhatsApp par renew karwayein.`, `Assalam-o-Alaikum! Mera TaleemBox plan expire ho gaya hai (${userIdLabel}). Please renew kar dein.`);
         }
 
         // 3. Smart Device Lock check
@@ -802,7 +804,7 @@
               "📱",
               "Device Limit Reached",
               `Aapka account pehle hi ${maxDevs} device(s) par login hai. Agar aapne mobile badla hai ya browser clear kiya hai, toh Admin se devices reset karwayein.`,
-              `Assalam-o-Alaikum! Mere TaleemBox account (${u.email}) par Device Limit poori aa rahi hai. Please devices reset kar dein.`
+              `Assalam-o-Alaikum! Mere TaleemBox account (${userIdLabel}) par Device Limit poori aa rahi hai. Please devices reset kar dein.`
             );
           }
           existingDevs.push(myDev);
@@ -829,15 +831,36 @@
     showOnlyScreen("mainApp");
   });
 
-  // Login Form Submit
+  function normalizePakPhone(raw) {
+    let d = String(raw || "").replace(/\D/g, "");
+    if (d.startsWith("92") && d.length === 12) d = "0" + d.slice(2);
+    if (d.startsWith("3") && d.length === 10) d = "0" + d;
+    return d;
+  }
+
+  // Login Form Submit (03xxxxxxxxx Mobile Number + Password)
   $("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const rawInput = $("loginPhone").value.trim();
+    const pass = $("loginPass").value.trim();
+    let authEmail = "";
+
+    if (rawInput.includes("@")) {
+      authEmail = rawInput.toLowerCase();
+    } else {
+      const phone = normalizePakPhone(rawInput);
+      if (!/^03\d{9}$/.test(phone)) {
+        return showToast("Apna 11 hindson ka sahi mobile number likhein (e.g. 03001234567)", "error");
+      }
+      authEmail = `${phone}@taleembox.app`;
+    }
+
     const btn = $("loginSubmitBtn");
     btn.disabled = true; btn.textContent = "Signing in...";
     try {
-      await signInWithEmailAndPassword(auth, $("loginEmail").value.trim(), $("loginPass").value.trim());
+      await signInWithEmailAndPassword(auth, authEmail, pass);
     } catch (err) {
-      let msg = "Gmail ya Password ghalat hai!";
+      let msg = "Mobile Number ya Password ghalat hai!";
       if (err.code === "auth/too-many-requests") msg = "Bohat zyada koshishein! Thori der baad try karein.";
       showToast(msg, "error");
     } finally {
@@ -1096,8 +1119,9 @@
   function renderProfile() {
     const u = state.profile;
     if (!u) return;
+    const idText = u.phone || u.email || "—";
     $("profName").textContent = u.name || "—";
-    $("profEmail").textContent = u.email || "—";
+    $("profPhone").textContent = idText;
     $("profPlan").textContent = u.planLabel || "Active";
     $("profExpiry").textContent = u.isLifetime ? "Lifetime (Never Expires)" : `${u.expiryDate} (${getDaysLeft(u)} days left)`;
     $("profDevices").textContent = `${(u.devices || []).length} / ${u.maxDevices || 1}`;
@@ -1106,8 +1130,8 @@
       : (u.allowedBoxes || []).map((id) => state.boxes.find((b) => b.id === id)?.name).filter(Boolean).join(", ") || "None";
     $("profBoxes").textContent = names;
 
-    $("renewWaBtn").href = waLink(`Assalam-o-Alaikum! Mujhe apna TaleemBox plan renew ya upgrade karwana hai. Meri Gmail: ${u.email}`);
-    $("settingHelpWa").href = waLink(`Assalam-o-Alaikum! Mujhe TaleemBox app mein madad chahiye. Meri Gmail: ${u.email}`);
+    $("renewWaBtn").href = waLink(`Assalam-o-Alaikum! Mujhe apna TaleemBox plan renew ya upgrade karwana hai. Mera Number: ${idText}`);
+    $("settingHelpWa").href = waLink(`Assalam-o-Alaikum! Mujhe TaleemBox app mein madad chahiye. Mera Number: ${idText}`);
   }
 
   $("settingSyncBtn").onclick = async () => {
@@ -1125,7 +1149,7 @@
   function openLockModal(boxName) {
     $("lockModalTitle").textContent = `${boxName} is Locked`;
     $("lockModalMsg").textContent = `"${boxName}" aapke current plan mein unlock nahi hai. Ise unlock karwane ke liye neeche WhatsApp button par click karein.`;
-    $("lockModalWa").href = waLink(`Assalam-o-Alaikum! Mujhe TaleemBox par "${boxName}" ki subscription chahiye. Meri Gmail: ${state.profile?.email || ""}`);
+    $("lockModalWa").href = waLink(`Assalam-o-Alaikum! Mujhe TaleemBox par "${boxName}" ki subscription chahiye. Mera Number: ${state.profile?.phone || ""}`);
     $("lockModal").classList.remove("hidden");
   }
   $("closeLockModal").onclick = () => $("lockModal").classList.add("hidden");
@@ -1542,11 +1566,10 @@
 
     $("readerTitle").textContent = pdf.title;
     $("readerStarBtn").textContent = state.bookmarks.includes(pdf.id) ? "⭐" : "☆";
-    $("readerReportBtn").href = waLink(`Assalam-o-Alaikum! TaleemBox par yeh PDF open nahi ho rahi: "${pdf.title}". Meri Gmail: ${state.profile?.email || ""}`);
+    $("readerReportBtn").href = waLink(`Assalam-o-Alaikum! TaleemBox par yeh PDF open nahi ho rahi: "${pdf.title}". Mera Number: ${state.profile?.phone || ""}`);
 
-    // Watermark repeats student's phone + email
-    const wmText = `${state.profile?.phone || ""} • ${state.profile?.email || "TaleemBox"}`;
-    $("watermarkLayer").innerHTML = Array(5).fill(`<div class="wm-text">${esc(wmText)}</div>`).join("");
+    // Branded Watermark: "Taleem Box"
+    $("watermarkLayer").innerHTML = Array(5).fill(`<div class="wm-text">Taleem Box</div>`).join("");
 
     $("pdfReader").classList.remove("hidden");
 

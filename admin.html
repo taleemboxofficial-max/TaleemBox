@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TaleemBox Admin Panel</title>
   <link rel="icon" type="image/png" href="./icon.png" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root {
       --primary: #047857;
@@ -252,18 +255,14 @@
           <span>➕ Activate New Student Subscription</span>
         </div>
         <form id="createUserForm">
-          <div class="grid-3">
+          <div class="grid-2">
             <div class="form-group">
               <label>Student Name *</label>
               <input type="text" id="uName" placeholder="e.g. Ali Raza" required />
             </div>
             <div class="form-group">
-              <label>Student Gmail *</label>
-              <input type="email" id="uEmail" placeholder="student@gmail.com" required />
-            </div>
-            <div class="form-group">
-              <label>WhatsApp / Phone *</label>
-              <input type="text" id="uPhone" placeholder="03001234567" required />
+              <label>Mobile Number (03...) *</label>
+              <input type="tel" id="uPhone" placeholder="03001234567" maxlength="15" required />
             </div>
           </div>
 
@@ -349,7 +348,7 @@
             <button class="pill" data-filter="expired">Expired</button>
             <button class="pill" data-filter="blocked">Blocked</button>
           </div>
-          <input type="text" id="userSearch" placeholder="🔍 Search name, email or phone..." style="max-width:260px;" />
+          <input type="text" id="userSearch" placeholder="🔍 Search name or mobile number..." style="max-width:260px;" />
         </div>
         <div id="usersList"><p style="color:var(--muted);font-size:13px;">Loading users...</p></div>
       </div>
@@ -503,9 +502,9 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>🛡️ 1-Click Full Data Backup</span></div>
-        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Apne tamam students, packages, boxes aur PDFs ka record ek JSON file mein download kar ke mehfooz kar lein.</p>
-        <button type="button" id="downloadBackupBtn" class="btn btn-gold">⬇️ Download Full Backup (.json)</button>
+        <div class="card-title"><span>📄 Subscribed Users Record (PDF Backup)</span></div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Tamam subscribed students ka mukammal record (Naam, Mobile Number, Login Code, Start/End Date, Unlocked Boxes, Devices aur Wasool Shuda Raqam) ek saaf PDF file mein download karein.</p>
+        <button type="button" id="downloadBackupBtn" class="btn btn-gold">⬇️ Download Users Record (.pdf)</button>
       </div>
     </section>
 
@@ -527,8 +526,8 @@
           <input type="text" id="editName" required />
         </div>
         <div class="form-group">
-          <label>Phone</label>
-          <input type="text" id="editPhone" required />
+          <label>Mobile Number (Login ID)</label>
+          <input type="text" id="editPhone" readonly style="background:#f9fafb;color:var(--muted);" />
         </div>
       </div>
       <div class="grid-3">
@@ -766,7 +765,7 @@
         <div class="item-row">
           <div>
             <b>${esc(u.name)}</b> <span class="badge badge-gold">${u.days === 0 ? "Expires Today" : u.days + " days left"}</span>
-            <div style="font-size:12px;color:var(--muted);">${esc(u.email)} • ${esc(u.phone)}</div>
+            <div style="font-size:12px;color:var(--muted);">📱 ${esc(u.phone)}</div>
           </div>
           <a href="https://wa.me/${formatPhoneForWA(u.phone)}?text=${msg}" target="_blank" class="btn btn-gold btn-sm">💬 Send Reminder</a>
         </div>`;
@@ -791,6 +790,17 @@
     checks.forEach((c) => (c.checked = !allChecked));
   });
 
+  function normalizePakPhone(raw) {
+    let d = String(raw || "").replace(/\D/g, "");
+    if (d.startsWith("92") && d.length === 12) d = "0" + d.slice(2);
+    if (d.startsWith("3") && d.length === 10) d = "0" + d;
+    return d;
+  }
+
+  function phoneToAuthEmail(phone) {
+    return `${phone}@taleembox.app`;
+  }
+
   function buildLoginMessage(u) {
     const appLink = state.settings.appUrl || window.location.href.replace(/admin\.html.*$/i, "");
     const boxNames = (u.allowedBoxes || [])
@@ -798,7 +808,7 @@
       .filter(Boolean)
       .join(", ") || "All Selected";
     const expiryTxt = u.isLifetime ? "Lifetime" : `${u.planLabel} (Expiry: ${u.expiryDate})`;
-    return `Assalam-o-Alaikum ${u.name}! 🎉\nAapki *TaleemBox* subscription activate ho gayi hai.\n\n🔗 *App Link:* ${appLink}\n📧 *Gmail:* ${u.email}\n🔑 *Login Code:* ${u.passwordText || "(Use your password)"}\n📚 *Classes:* ${boxNames}\n📅 *Plan:* ${expiryTxt}\n📱 *Device Limit:* ${u.maxDevices} Device(s)\n\n_Note: Link Chrome mein khol kar "Install App" button par click kar lein taake mobile mein app ban jaye._`;
+    return `Assalam-o-Alaikum ${u.name}! 🎉\nAapki *TaleemBox* subscription activate ho gayi hai.\n\n🔗 *App Link:* ${appLink}\n📱 *Mobile Number:* ${u.phone}\n🔑 *Login Code:* ${u.passwordText || "(Use your password)"}\n📚 *Classes:* ${boxNames}\n📅 *Plan:* ${expiryTxt}\n💻 *Device Limit:* ${u.maxDevices} Device(s)\n\n_Note: Link Chrome mein khol kar "Install App" button par click kar lein taake mobile mein app ban jaye._`;
   }
 
   $("createUserForm").addEventListener("submit", async (e) => {
@@ -806,12 +816,12 @@
     const selectedBoxes = [...document.querySelectorAll("#userBoxesCheck input:checked")].map((c) => c.value);
     if (!selectedBoxes.length) return showToast("Kam az kam 1 Class/Box select karein!", "error");
 
-    const btn = $("createUserBtn");
-    btn.disabled = true; btn.textContent = "Activating...";
-
     const name = $("uName").value.trim();
-    const email = $("uEmail").value.trim().toLowerCase();
-    const phone = $("uPhone").value.trim();
+    const phone = normalizePakPhone($("uPhone").value);
+    if (!/^03\d{9}$/.test(phone)) {
+      return showToast("Sahi 11 hindson ka mobile number likhein (e.g. 03087454557)", "error");
+    }
+    const email = phoneToAuthEmail(phone);
     const pass = $("uPass").value.trim();
     const startDate = $("uStartDate").value;
     const planVal = $("uPlan").value;
@@ -820,6 +830,9 @@
     const expiryDate = isLifetime ? "" : addMonthsToDate(startDate, planVal);
     const maxDevices = Number($("uDevices").value);
     const feePaid = Number($("uFee").value || 0);
+
+    const btn = $("createUserBtn");
+    btn.disabled = true; btn.textContent = "Activating...";
 
     try {
       const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pass);
@@ -847,7 +860,7 @@
       await loadAllData();
     } catch (err) {
       if (err.code === "auth/email-already-in-use") {
-        showToast("Yeh Gmail pehle se registered hai! Neeche list mein search kar ke Edit/Renew karein.", "error");
+        showToast("Yeh Mobile Number pehle se registered hai! Neeche list mein search kar ke Edit/Renew karein.", "error");
       } else {
         showToast("Error: " + err.message, "error");
       }
@@ -904,9 +917,9 @@
             <div>
               <div class="user-name">${esc(u.name)} ${statusBadge}</div>
               <div class="user-meta">
-                📧 ${esc(u.email)} &nbsp;|&nbsp; 📞 ${esc(u.phone)} &nbsp;|&nbsp; 🔑 <b>${esc(u.passwordText || "—")}</b><br/>
+                📱 <b>${esc(u.phone)}</b> ${u.email && !u.email.endsWith("@taleembox.app") ? `&nbsp;|&nbsp; 📧 ${esc(u.email)}` : ""} &nbsp;|&nbsp; 🔑 <b>${esc(u.passwordText || "—")}</b><br/>
                 📚 <b>Classes:</b> ${esc(boxNames)}<br/>
-                📅 <b>Plan:</b> ${esc(u.planLabel || "")} (${u.isLifetime ? "Lifetime" : "Exp: " + esc(u.expiryDate)}) &nbsp;|&nbsp; 📱 <b>Devices:</b> ${devCount} / ${u.maxDevices} &nbsp;|&nbsp; 💰 Rs. ${u.feePaid || 0}
+                📅 <b>Plan:</b> ${esc(u.planLabel || "")} (${u.isLifetime ? "Lifetime" : "Exp: " + esc(u.expiryDate)}) &nbsp;|&nbsp; 💻 <b>Devices:</b> ${devCount} / ${u.maxDevices} &nbsp;|&nbsp; 💰 Rs. ${u.feePaid || 0}
               </div>
             </div>
           </div>
@@ -1319,21 +1332,265 @@
     showToast("App Settings Saved!");
   });
 
-  $("downloadBackupBtn").addEventListener("click", () => {
-    const backup = {
-      exportedAt: new Date().toISOString(),
-      settings: state.settings,
-      boxes: state.boxes,
-      subboxes: state.subboxes,
-      pdfs: state.pdfs,
-      users: state.users
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `TaleemBox_Backup_${todayStr()}.json`;
-    a.click();
-    showToast("Backup Downloaded!");
+  $("downloadBackupBtn").addEventListener("click", async () => {
+    if (!state.users.length) {
+      return showToast("Abhi koi subscribed user add nahi hai!", "error");
+    }
+
+    const btn = $("downloadBackupBtn");
+    btn.disabled = true;
+    btn.textContent = "⏳ Generating PDF...";
+
+    try {
+      let activeCount = 0;
+      let inactiveCount = 0;
+      let totalRevenue = 0;
+
+      const rows = state.users.map((u, idx) => {
+        const fee = Number(u.feePaid || 0);
+        totalRevenue += fee;
+
+        const days = getDaysLeft(u);
+        const isExpired = !u.isLifetime && days < 0;
+        let statusText = "";
+        if (u.blocked) {
+          inactiveCount++;
+          statusText = "BLOCKED";
+        } else if (isExpired) {
+          inactiveCount++;
+          statusText = "EXPIRED";
+        } else if (u.isLifetime) {
+          activeCount++;
+          statusText = "ACTIVE (Lifetime)";
+        } else {
+          activeCount++;
+          statusText = `ACTIVE (${days}d left)`;
+        }
+
+        const boxNames = (u.allowedBoxes || [])
+          .map((id) => state.boxes.find((b) => b.id === id)?.name)
+          .filter(Boolean)
+          .join(", ") || "None";
+
+        const usedDevs = Array.isArray(u.devices) ? u.devices.length : 0;
+        const maxDevs = Number(u.maxDevices || 1);
+
+        return {
+          sr: String(idx + 1),
+          name: u.name || "—",
+          phone: u.phone || (u.email || "").replace("@taleembox.app", "") || "—",
+          pass: u.passwordText || "—",
+          startDate: u.startDate || "—",
+          endDate: u.isLifetime ? "Lifetime" : (u.expiryDate || "—"),
+          planStatus: `${u.planLabel || ""}
+${statusText}`.trim(),
+          boxes: boxNames,
+          devices: `${maxDevs} Allowed
+(${usedDevs} Used)`,
+          fee: `Rs. ${fee.toLocaleString()}`
+        };
+      });
+
+      const fileName = `TaleemBox_Users_Record_${todayStr()}.pdf`;
+      const hasUrdu = rows.some((r) => /[\u0600-\u06FF]/.test(r.name + " " + r.boxes));
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error("PDF library load nahi hui, internet check kar ke page refresh karein.");
+      }
+
+      const { jsPDF } = window.jspdf;
+
+      if (!hasUrdu && typeof jsPDF.API.autoTable === "function") {
+        // Crisp Native Vector A4 Landscape PDF Table
+        const docPdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        const pageW = docPdf.internal.pageSize.getWidth();
+
+        // Top Emerald Header Banner
+        docPdf.setFillColor(4, 120, 87);
+        docPdf.rect(0, 0, pageW, 24, "F");
+
+        docPdf.setTextColor(255, 255, 255);
+        docPdf.setFont("helvetica", "bold");
+        docPdf.setFontSize(16);
+        docPdf.text("TaleemBox — Subscribed Users & Fee Record", 14, 11);
+
+        docPdf.setFont("helvetica", "normal");
+        docPdf.setFontSize(9.5);
+        docPdf.text(`Generated Date: ${todayStr()}   |   Admin: ${ADMIN_EMAIL}`, 14, 18);
+
+        // Summary Bar
+        docPdf.setFillColor(236, 253, 245);
+        docPdf.setDrawColor(167, 243, 208);
+        docPdf.roundedRect(14, 28, pageW - 28, 12, 2, 2, "FD");
+        docPdf.setTextColor(6, 95, 70);
+        docPdf.setFont("helvetica", "bold");
+        docPdf.setFontSize(10);
+        docPdf.text(
+          `Total Users: ${rows.length}     |     Active: ${activeCount}     |     Expired / Blocked: ${inactiveCount}     |     Total Amount Collected: Rs. ${totalRevenue.toLocaleString()}`,
+          18,
+          35.5
+        );
+
+        docPdf.autoTable({
+          startY: 44,
+          margin: { left: 14, right: 14, bottom: 16 },
+          head: [[
+            "#",
+            "Student Name",
+            "Mobile Number",
+            "Login Code",
+            "Start Date",
+            "End / Expiry",
+            "Plan & Status",
+            "Unlocked Boxes / Classes",
+            "Devices",
+            "Fee Paid"
+          ]],
+          body: rows.map((r) => [
+            r.sr, r.name, r.phone, r.pass, r.startDate, r.endDate, r.planStatus, r.boxes, r.devices, r.fee
+          ]),
+          foot: [[
+            "", "TOTAL", `${rows.length} Students`, "", "", "", "", "", "", `Rs. ${totalRevenue.toLocaleString()}`
+          ]],
+          styles: {
+            font: "helvetica",
+            fontSize: 8.5,
+            cellPadding: 2.6,
+            textColor: [17, 24, 39],
+            lineColor: [229, 231, 235],
+            lineWidth: 0.2,
+            valign: "middle"
+          },
+          headStyles: {
+            fillColor: [4, 120, 87],
+            textColor: [255, 255, 255],
+            fontStyle: "bold",
+            fontSize: 8.5
+          },
+          footStyles: {
+            fillColor: [254, 243, 199],
+            textColor: [146, 64, 14],
+            fontStyle: "bold",
+            fontSize: 9
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252]
+          },
+          columnStyles: {
+            0: { cellWidth: 9, halign: "center" },
+            1: { cellWidth: 32, fontStyle: "bold" },
+            2: { cellWidth: 27, fontStyle: "bold" },
+            3: { cellWidth: 22 },
+            4: { cellWidth: 22 },
+            5: { cellWidth: 22 },
+            6: { cellWidth: 31 },
+            7: { cellWidth: 58 },
+            8: { cellWidth: 23 },
+            9: { cellWidth: 23, halign: "right", fontStyle: "bold" }
+          },
+          didParseCell: (data) => {
+            if (data.section === "body" && data.column.index === 6) {
+              const txt = String(data.cell.raw || "");
+              if (txt.includes("BLOCKED") || txt.includes("EXPIRED")) {
+                data.cell.styles.textColor = [185, 28, 28];
+                data.cell.styles.fontStyle = "bold";
+              } else {
+                data.cell.styles.textColor = [4, 120, 87];
+                data.cell.styles.fontStyle = "bold";
+              }
+            }
+          },
+          didDrawPage: (data) => {
+            const pageCount = docPdf.internal.getNumberOfPages();
+            docPdf.setFontSize(8);
+            docPdf.setTextColor(107, 114, 128);
+            docPdf.text(
+              `TaleemBox Subscribed Users Backup  •  Page ${data.pageNumber} of ${pageCount}`,
+              14,
+              docPdf.internal.pageSize.getHeight() - 7
+            );
+          }
+        });
+
+        docPdf.save(fileName);
+      } else {
+        // Unicode / Urdu-Safe High-Res HTML-to-PDF Fallback via html2canvas + jsPDF
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "position:fixed;left:-9999px;top:0;width:1120px;background:#fff;padding:24px;font-family:'Segoe UI',Tahoma,sans-serif;color:#111827;";
+        wrap.innerHTML = `
+          <div style="background:#047857;color:#fff;padding:16px 20px;border-radius:10px;margin-bottom:14px;">
+            <div style="font-size:20px;font-weight:800;">TaleemBox — Subscribed Users & Fee Record</div>
+            <div style="font-size:12px;opacity:0.9;margin-top:4px;">Generated Date: ${todayStr()} | Total Users: ${rows.length} | Active: ${activeCount} | Total Collected: Rs. ${totalRevenue.toLocaleString()}</div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#047857;color:#fff;text-align:left;">
+                <th style="padding:8px;border:1px solid #d1d5db;">#</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Student Name</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Mobile Number</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Login Code</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Start Date</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">End / Expiry</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Plan & Status</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Unlocked Boxes</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Devices</th>
+                <th style="padding:8px;border:1px solid #d1d5db;">Fee Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => `
+                <tr style="background:${i % 2 ? "#f8fafc" : "#ffffff"};">
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${r.sr}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;font-weight:700;">${esc(r.name)}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;font-weight:700;">${esc(r.phone)}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${esc(r.pass)}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${esc(r.startDate)}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${esc(r.endDate)}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${esc(r.planStatus).replace("\n", "<br/>")}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${esc(r.boxes)}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;">${esc(r.devices).replace("\n", "<br/>")}</td>
+                  <td style="padding:7px;border:1px solid #e5e7eb;font-weight:700;">${esc(r.fee)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+            <tfoot>
+              <tr style="background:#fef3c7;color:#92400e;font-weight:800;">
+                <td colspan="9" style="padding:8px;border:1px solid #e5e7eb;text-align:right;">Total Amount Collected (${rows.length} Users):</td>
+                <td style="padding:8px;border:1px solid #e5e7eb;">Rs. ${totalRevenue.toLocaleString()}</td>
+              </tr>
+            </tfoot>
+          </table>
+        `;
+        document.body.appendChild(wrap);
+        const canvas = await window.html2canvas(wrap, { scale: 2 });
+        document.body.removeChild(wrap);
+
+        const imgData = canvas.toDataURL("image/png");
+        const docPdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        const pdfW = docPdf.internal.pageSize.getWidth();
+        const pdfH = docPdf.internal.pageSize.getHeight();
+        const imgH = (canvas.height * pdfW) / canvas.width;
+
+        let heightLeft = imgH;
+        let position = 0;
+        docPdf.addImage(imgData, "PNG", 0, position, pdfW, imgH);
+        heightLeft -= pdfH;
+        while (heightLeft > 0) {
+          position = heightLeft - imgH;
+          docPdf.addPage();
+          docPdf.addImage(imgData, "PNG", 0, position, pdfW, imgH);
+          heightLeft -= pdfH;
+        }
+        docPdf.save(fileName);
+      }
+
+      showToast("✅ Users Record PDF Downloaded!");
+    } catch (err) {
+      showToast("PDF Error: " + err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "⬇️ Download Users Record (.pdf)";
+    }
   });
 </script>
 </body>
