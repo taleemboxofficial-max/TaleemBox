@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TaleemBox — Digital Study Library</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <meta name="description" content="TaleemBox: Smart Digital Study Library for Books, Notes & Past Papers" />
@@ -41,6 +41,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.2s, color 0.2s; }
     .hidden { display: none !important; }
 
@@ -516,10 +517,7 @@
     <!-- VIEW 5: NOTIFICATIONS / ALERTS -->
     <section id="view-alerts" class="app-view hidden">
       <div class="greet-row" style="margin-bottom:12px;">
-        <div>
-          <div class="greet-title">🔔 Notifications & Updates</div>
-          <div class="greet-sub">Admin ki taraf se tamam ittila'at aur naye updates</div>
-        </div>
+        <div class="greet-title">🔔 Notifications & Updates</div>
       </div>
       <div id="alertsList"></div>
     </section>
@@ -1549,8 +1547,21 @@
     }, 200);
   }
 
+  // Block 2-finger pinch & gesture zoom everywhere outside the PDF reader
+  document.addEventListener("touchmove", (e) => {
+    if (e.touches.length > 1 && !e.target.closest("#pdfjsScroller")) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener("gesturestart", (e) => {
+    if (!e.target.closest("#pdfjsScroller")) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener("gesturechange", (e) => {
+    if (!e.target.closest("#pdfjsScroller")) e.preventDefault();
+  }, { passive: false });
+
   // =======================================================
-  // SMOOTH 2-FINGER PINCH-TO-ZOOM + DOUBLE-TAP + PC WHEEL
+  // SMOOTH 2-FINGER PINCH-TO-ZOOM + DOUBLE-TAP + PC WHEEL (PDF ONLY)
   // =======================================================
   const pinch = {
     active: false,

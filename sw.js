@@ -1,4 +1,4 @@
-const CACHE_NAME = "taleembox-shell-v8";
+const CACHE_NAME = "taleembox-shell-v10";
 const SHELL_FILES = [
   "./",
   "./index.html",
